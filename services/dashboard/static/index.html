@@ -286,6 +286,25 @@
   .log .hl { color: #ffb4c0; }
   .loading { color: var(--muted); font-size: 13px; padding: 30px 0; text-align: center; }
   a { color: var(--accent1); }
+.portfolio-head,.actions {display:flex;flex-wrap:wrap;gap:10px;align-items:center}
+#compose {margin-left:auto}
+.action,#brief input,#brief textarea,#reader select {font:inherit;font-size:14px;color:var(--text);background:white;border:1px solid var(--line-strong);border-radius:7px;padding:8px 13px}
+.action {cursor:pointer;white-space:nowrap}
+.action:hover {border-color:var(--accent1);color:var(--accent1)}
+.action.primary {background:var(--accent1);color:white;border-color:transparent}
+.action:disabled {opacity:.45;cursor:default}
+.empty p {font-size:14px;line-height:1.9;overflow-wrap:anywhere}
+.empty .action {margin:20px 0}
+#brief {margin:auto;width:min(560px,94vw);padding:24px;color:var(--text);border:none;border-radius:14px;box-shadow:var(--shadow)}
+#brief::backdrop {background:#142c2780}
+#brief h2 {margin-right:auto;font-size:20px}
+#brief label {display:block;font-weight:600;font-size:14px;margin:14px 0}
+#brief input,#brief textarea {display:block;width:100%;margin-top:6px;font-weight:400;line-height:1.6;resize:vertical}
+#brief p,#reader small {display:block;font-size:13px;line-height:1.7;color:var(--muted);margin:10px 0}
+#brief output {font-size:13px;color:var(--accent1)}
+#reader select {flex:1;min-width:105px}
+#reader article {white-space:pre-wrap;overflow-wrap:anywhere;max-width:38em;margin:24px auto;font:18px/2 Georgia,"Songti SC",SimSun,serif}
+#reader .actions {position:sticky;top:0;background:var(--surface);padding:10px;border:1px solid var(--line);border-radius:9px}
 </style>
 <style id="refined-workbench-theme">
   :root {
@@ -628,6 +647,7 @@
         <h2 id="portfolio-title">创作全局</h2>
         <p>正文、评审、运行队列与沉淀资产的实时汇总</p>
       </div>
+      <button class="action primary" id="compose">＋ 新书构思</button>
       <div class="scan-meta" id="scan-meta">等待首次扫描</div>
     </div>
     <div class="portfolio-metrics" id="portfolio-metrics"></div>
@@ -655,9 +675,12 @@
 
   <div class="project-list" id="grid"></div>
   <div class="empty" id="empty" style="display:none">
-    <b>还没有书目工程</b>
-    在 <code>data/runs/&lt;书名&gt;/</code> 下用 <code>novel-studio --pipeline</code> 开一本书，这里会自动出现它的进度。
+    <b>从一个故事开始</b>
+    <p>写下主角、目标和阻碍，生成创作指令。首次使用请先运行 novel-studio 完成模型配置。</p>
+    <button class="action primary" onclick="openBrief()">开始构思</button>
+    <p>已有作品？看板自动识别扫描目录下的 <code>书名/output/novel/meta/</code>，每 4 秒更新。</p>
   </div>
+  <div class="empty" id="no-match" hidden><b>没有匹配的作品</b><button class="action" onclick="resetView()">清除搜索和筛选</button></div>
 </main>
 
 <div class="overlay" id="overlay"></div>
@@ -670,6 +693,7 @@
     </div>
     <div class="tabs" id="tabs">
       <button class="tab on" data-tab="overview">总览</button>
+      <button class="tab" data-tab="reader">正文</button>
       <button class="tab" data-tab="setting">设定</button>
       <button class="tab" data-tab="cast">人物</button>
       <button class="tab" data-tab="growth">成长轨迹</button>
@@ -682,6 +706,23 @@
   <div class="drawer-body" id="d-body"><div class="loading">加载中…</div></div>
 </aside>
 
+<dialog id="brief" aria-labelledby="brief-title">
+<div class="actions"><h2 id="brief-title">新书构思</h2><button class="action" aria-label="关闭" onclick="this.closest('dialog').close()">✕</button></div>
+<p>草稿保存在当前浏览器。生成命令不会启动写作。</p>
+<form id="idea">
+<label>书名<input name="title" required maxlength="60" placeholder="例如 雾港来信"></label>
+<label>一句话故事<textarea name="plot" required rows="4" maxlength="2000" placeholder="雾港的邮差收到十年后自己寄来的求救信。她必须在涨潮前找到寄信人，可全城只有她记得那座灯塔。"></textarea></label>
+<label>题材、篇幅与叙事风格（选填）<textarea name="style" rows="2" maxlength="500" placeholder="悬疑短篇，约 8 章，第一人称，线索可供读者推理"></textarea></label>
+<button class="action primary">生成开书命令</button>
+</form>
+<section id="ready" hidden>
+<p>在项目根目录打开 WSL 的 Bash 终端，粘贴并执行以下命令。执行后会创建独立目录并调用已配置的模型，可能产生费用。同名目录已存在时会停止。</p>
+<textarea id="command" aria-label="开书命令" rows="7" readonly></textarea>
+<p>生成项目元数据后，看板会自动显示进度。</p>
+<div class="actions"><button class="action primary" id="copy">复制命令</button><button class="action" id="back">返回修改</button></div>
+</section>
+<output id="message" role="status"></output>
+</dialog>
 <script>
 "use strict";
 const $ = (s, el = document) => el.querySelector(s);
@@ -844,7 +885,7 @@ function card(b) {
 function renderPortfolio(novels) {
   const sum = key => novels.reduce((n, x) => n + Number(x[key] || 0), 0);
   const running = novels.filter(n => (n.runtime || {}).status === "running").length;
-  const attention = novels.filter(n => ["error", "attention"].includes((n.runtime || {}).status) || n.rewrite_pending || (n.health || {}).status === "error").length;
+  const attention = novels.filter(isAttention).length;
   const issues = novels.reduce((n, x) => n + ((x.health || {}).issues || []).length, 0);
   const metrics = [
     ["项目", novels.length, `${sum("chapters_total")} 章总目标`, ""],
@@ -861,7 +902,7 @@ function renderPortfolio(novels) {
 
 function isAttention(n) {
   const status = (n.runtime || {}).status;
-  return status === "error" || status === "attention" || n.rewrite_pending > 0 || (n.health || {}).status !== "ok";
+  return status === "error" || status === "attention" || n.rewrite_pending > 0 || ["warning", "error"].includes(n.health?.status);
 }
 
 function applyView() {
@@ -879,6 +920,7 @@ function applyView() {
   else list.sort((a, b) => b.updated_at - a.updated_at);
   list.sort((a, b) => Number(Boolean(a.archived)) - Number(Boolean(b.archived)));
   empty.style.display = allNovels.length ? "none" : "";
+  $("#no-match").hidden = !allNovels.length || !!list.length;
   grid.innerHTML = list.map(card).join("");
   $("#result-count").textContent = `${list.length} / ${allNovels.length} 个项目`;
   grid.querySelectorAll(".project-card").forEach(el => {
@@ -1478,6 +1520,107 @@ document.addEventListener("click", e => {
   if (wrap) wrap.innerHTML = decisionStream(growthCache.decisions, decisionFilter);
 });
 
+function resetView() {
+  $("#project-search").value = "";
+  $('#project-filter [data-filter="all"]').click();
+}
+function remember(key, value) {
+  try {localStorage.setItem("ns:"+key, value); return true} catch {return false}
+}
+function recall(key) {
+  try {return localStorage.getItem("ns:"+key)} catch {return null}
+}
+const idea = $("#idea"), msg = $("#message");
+for (const field of idea.querySelectorAll("input,textarea")) {
+  field.value = recall(field.name) || "";
+  field.oninput = () => {
+    field.setCustomValidity("");
+    msg.textContent = remember(field.name, field.value) ? "" : "当前浏览器无法保存草稿";
+  };
+}
+function editBrief() {
+  idea.hidden = false;
+  $("#ready").hidden = true;
+  msg.textContent = "";
+}
+function openBrief() {
+  editBrief();
+  $("#brief").showModal();
+  idea.elements.title.focus();
+}
+$("#compose").onclick = openBrief;
+$("#back").onclick = editBrief;
+const quoteShell = s => "'" + s.replaceAll("'", "'\\''") + "'";
+idea.onsubmit = e => {
+  e.preventDefault();
+  const [title, plot, style] = ["title","plot","style"].map(k => idea.elements[k].value.trim());
+  const invalid = !title || /[<>:"/\\|?*\x00-\x1f]|\.$/.test(title) || /^(con|prn|aux|nul|com\d|lpt\d)(\.|$)/i.test(title);
+  if (invalid || !plot) {
+    const field = invalid ? idea.elements.title : idea.elements.plot;
+    field.setCustomValidity(invalid ? "请输入可用作文件夹名称的书名" : "请填写故事内容");
+    field.reportValidity();
+    return;
+  }
+  const dir = quoteShell("data/runs/"+title);
+  const prompt = quoteShell(["书名《"+title+"》",plot,style].filter(Boolean).join("\n"));
+  $("#command").value = "mkdir -p data/runs && mkdir -- "+dir+" && novel-studio --dir "+dir+" --pipeline --prompt "+prompt;
+  idea.hidden = true;
+  $("#ready").hidden = false;
+  $("#copy").focus();
+};
+$("#copy").onclick = async () => {
+  try {
+    await navigator.clipboard.writeText($("#command").value);
+    msg.textContent = "命令已复制";
+  } catch {
+    $("#command").select();
+    msg.textContent = "请按 Ctrl+C 复制选中的命令";
+  }
+};
+async function readBook(body, request, isCurrent) {
+  const path = "/api/novels/"+encodeURIComponent(currentDetail)+"/read";
+  const chapters = await api(path, request.controller.signal);
+  if (!isCurrent()) return;
+  body.innerHTML = `<section id="reader">
+    <div class="actions">
+      <button class="action" id="prev">上一章</button>
+      <select aria-label="选择章节">${chapters.map(n=>`<option value="${n}">第 ${n} 章</option>`).join("")}</select>
+      <button class="action" id="next">下一章</button>
+      <button class="action" onclick="loadTab(false)">刷新目录</button>
+    </div>
+    <small role="status"></small><article></article></section>`;
+  const select = $("#reader select"), status = $("#reader small"), article = $("#reader article");
+  const prev = $("#prev"), next = $("#next");
+  if (!chapters.length) {
+    select.hidden = prev.hidden = next.hidden = true;
+    status.textContent = "暂时没有正文。章节写入 output/novel/chapters 后，点击刷新目录即可阅读。";
+    return;
+  }
+  let sequence = 0;
+  async function show(i) {
+    const ticket = ++sequence;
+    select.selectedIndex = i;
+    prev.disabled = i === 0;
+    next.disabled = i === chapters.length-1;
+    article.textContent = "";
+    body.scrollTop = 0;
+    status.textContent = "正在读取正文…";
+    try {
+      const {text} = await api(path+"/"+chapters[i], request.controller.signal);
+      if (!isCurrent() || ticket !== sequence) return;
+      article.textContent = text || "本章暂无内容";
+      status.textContent = `第 ${i+1} / ${chapters.length} 篇 · ${text.replace(/\s/g,"").length} 字符（不含空白）`;
+      remember(path, chapters[i]);
+    } catch {
+      if (ticket === sequence) status.textContent = "读取失败，请刷新目录重试。";
+    }
+  }
+  select.onchange = () => show(select.selectedIndex);
+  prev.onclick = () => show(select.selectedIndex-1);
+  next.onclick = () => show(select.selectedIndex+1);
+  await show(Math.max(0, chapters.indexOf(Number(recall(path)))));
+}
+
 function renderLog(d) {
   const runtime = d.runtime || {};
   const events = [...(runtime.recent_events || [])].reverse().map(e => `<div class="event-row ${e.failed ? "failed" : ""}"><time>${shortTime(e.time)}</time><span>${esc(e.agent) || "system"}</span><span>${esc(e.category) || "event"}</span><span>${esc(e.summary) || esc(e.detail)}${e.failed && e.summary && e.detail ? `<details><summary>失败详情</summary><small>${esc(e.detail)}</small></details>` : ""}</span></div>`).join("");
@@ -1498,6 +1641,7 @@ function renderLog(d) {
 /* ---------- 抽屉驱动 ---------- */
 async function loadTab(keepScroll) {
   if (!currentDetail) return;
+  if (keepScroll && currentTab === "reader") return;
   const dir = currentDetail, tab = currentTab;
   // A slow request must not pile up every polling interval or render into a
   // different book/tab after navigation.
@@ -1508,6 +1652,7 @@ async function loadTab(keepScroll) {
   const isCurrent = () => detailRequest === request && currentDetail === dir && currentTab === tab;
   const body = $("#d-body");
   try {
+    if (tab === "reader") return await readBook(body, request, isCurrent);
     if (tab === "overview" || tab === "log") {
       const d = await api("/api/novels/" + encodeURIComponent(dir), request.controller.signal);
       if (!isCurrent()) return;
@@ -1533,10 +1678,10 @@ async function loadTab(keepScroll) {
     else if (tab === "quality") body.innerHTML = renderQuality(d);
   } catch (e) {
     if (isCurrent() && e.name !== "AbortError") {
-      body.innerHTML = `<div class="loading">加载失败：${esc(e.message)}，稍后自动重试…</div>`;
+      body.innerHTML = `<div class="loading">加载失败：${esc(e.message)} <button class="action" onclick="loadTab(false)">重试</button></div>`;
     }
   } finally {
-    if (detailRequest === request) detailRequest = null;
+    if (detailRequest === request && tab !== "reader") detailRequest = null;
   }
 }
 
@@ -1552,7 +1697,7 @@ function openDetail(dir) {
   currentDetail = dir;
   overlay.classList.add("show");
   drawer.classList.add("show");
-  switchTab(currentTab || "overview");
+  switchTab("overview");
   clearInterval(detailTimer);
   detailTimer = setInterval(() => !document.hidden && currentDetail && loadTab(true), 4000);
 }

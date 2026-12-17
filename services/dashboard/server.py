@@ -2839,6 +2839,23 @@ class Handler(BaseHTTPRequestHandler):
             if path == "/api/novels":
                 return self._json({"runs_dir": str(RUNS_DIR),
                                    "novels": [summarize_run(r) for r in list_runs()]})
+            reader = re.fullmatch(r"/api/novels/([^/\\]+)/read(?:/([1-9][0-9]{0,8}))?", path)
+            if reader:
+                name, number = reader.groups()
+                run = RUNS_DIR / name
+                if Path(name).name != name or name in (".", "..") or run.is_symlink() or run.resolve().parent != RUNS_DIR.resolve() or not is_run_dir(run):
+                    return self._json({"error": "项目不存在"}, 404)
+                nd = novel_dir(run)
+                folder = nd / "chapters"
+                if folder.resolve() != run.resolve() / "output" / "novel" / "chapters":
+                    return self._json({"error": "章节目录不可用"}, 404)
+                if not number:
+                    return self._json([n for n in chapter_files(nd)
+                                       if not (folder / f"{n:02d}.md").is_symlink()])
+                file = folder / f"{int(number):02d}.md"
+                if not file.is_file() or file.resolve() != folder.resolve() / file.name:
+                    return self._json({"error": "正文不存在"}, 404)
+                return self._json({"text": file.read_text(encoding="utf-8-sig")})
             m = re.match(r"^/api/novels/([^/]+)(?:/(setting|cast|plan|offscreen|growth|quality))?$", path)
             if m:
                 run = RUNS_DIR / m.group(1)
