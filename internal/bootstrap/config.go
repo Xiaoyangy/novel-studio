@@ -89,10 +89,13 @@ func (pc ProviderConfig) RequiresAPIKey(name string) bool {
 }
 
 // ProviderType 返回有效的 API 协议类型。
-// 优先使用显式 Type；否则要求 provider 名本身已在 litellm 注册表中。
+// 优先使用显式 Type；否则要求 provider 名是内置托管网关，或已在 litellm 注册表中。
 func (pc ProviderConfig) ProviderType(name string) (string, error) {
 	if pc.Type != "" {
 		return pc.Type, nil
+	}
+	if gateway, ok := hostedGatewayFor(name); ok {
+		return gateway.protocol, nil
 	}
 	if llm.IsProviderRegistered(name) {
 		return name, nil

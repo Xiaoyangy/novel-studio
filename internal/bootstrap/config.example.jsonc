@@ -12,7 +12,7 @@
   // Provider 凭证库。key 自定义，用作上面 provider 字段引用的目标。
   // api_key_env 可从环境变量读取密钥并优先于 api_key，适合 CI/Docker；
   // 若直接写 api_key，novel-studio 创建的配置文件权限为 0600。
-  // 已知 provider（openai/anthropic/gemini/openrouter/deepseek/qwen/glm/grok/mimo/ollama/bedrock/minimax）
+  // 已知 provider（openai/anthropic/gemini/openrouter/trustedrouter/deepseek/qwen/glm/grok/mimo/ollama/bedrock/minimax）
   // 可省略 type；自定义代理必须显式声明 type 指明 API 协议。
   "providers": {
     "minimax": {
@@ -33,6 +33,13 @@
       // 可选。透传给该 provider 每次请求的额外参数（采样参数如 temperature/top_p/
       // min_p），逐字并入请求体。仅对 OpenAI 兼容类 provider 生效。
       "extra_body": { "temperature": 0.8, "min_p": 0.05 }
+    },
+    "trustedrouter": {
+      "api_key": "sk-tr-xxx",
+      // "api_key_env": "TRUSTEDROUTER_API_KEY",
+      "base_url": "https://api.trustedrouter.com/v1",
+      // 完整模型清单（公开，无需 key）：https://api.trustedrouter.com/v1/models
+      "models": ["google/gemini-3.1-pro-preview", "deepseek/deepseek-v4-pro"]
     },
     "anthropic": {
       "api_key": "sk-ant-xxx",

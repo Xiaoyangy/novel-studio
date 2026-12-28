@@ -60,6 +60,10 @@ func NewRAGEmbedderWithOverride(cfg Config, override RAGEmbeddingConfig) (rag.Em
 		return nil, false, nil
 	}
 	pc := cfg.Providers[emb.Provider]
+	if baseURL := strings.TrimSpace(emb.BaseURL); baseURL != "" {
+		pc.BaseURL = baseURL
+	}
+	pc = pc.withGatewayDefaults(emb.Provider)
 	apiKey := strings.TrimSpace(emb.APIKey)
 	if emb.APIKeyEnv != "" {
 		if envValue := strings.TrimSpace(os.Getenv(emb.APIKeyEnv)); envValue != "" {
@@ -68,10 +72,6 @@ func NewRAGEmbedderWithOverride(cfg Config, override RAGEmbeddingConfig) (rag.Em
 	}
 	if apiKey == "" {
 		apiKey = pc.EffectiveAPIKey()
-	}
-	baseURL := strings.TrimSpace(emb.BaseURL)
-	if baseURL == "" {
-		baseURL = strings.TrimSpace(pc.BaseURL)
 	}
 	timeout := time.Duration(emb.TimeoutSeconds) * time.Second
 	// Task 071：项目内 GGUF 本地语义模型优先（Qwen3-Embedding-0.6B，llama-server 自启动）——
@@ -94,7 +94,7 @@ func NewRAGEmbedderWithOverride(cfg Config, override RAGEmbeddingConfig) (rag.Em
 	embedder, err := rag.NewOpenAIEmbedder(rag.OpenAIEmbedderConfig{
 		BeforeCall: cfg.BeforeProviderCall,
 		APIKey:     apiKey,
-		BaseURL:    baseURL,
+		BaseURL:    pc.BaseURL,
 		Model:      emb.Model,
 		UserAgent:  userAgent,
 		Headers:    headers,
