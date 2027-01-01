@@ -392,6 +392,7 @@ func createModelFromConfig(providerKey, model string, pc ProviderConfig, cache m
 		cache[cacheKey] = cm
 		return cm, nil
 	}
+	pc = pc.withGatewayDefaults(providerKey)
 	providerExtra := cloneMap(pc.Extra)
 	if pc.API != "" {
 		if providerExtra == nil {
