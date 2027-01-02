@@ -55,6 +55,7 @@ var setupProviders = []setupProvider{
 	{name: "ollama", label: "Ollama", baseURL: "http://localhost:11434/v1", apiKeyOptional: true},
 	{name: "bedrock", label: "Bedrock", apiKeyOptional: true},
 	{name: "trustedrouter", label: "TrustedRouter", baseURL: "https://api.trustedrouter.com/v1"},
+	{name: "martllm", label: "MartLLM", baseURL: "https://api.martllm.com/v1"},
 	{name: "custom", label: "Custom Proxy", needType: true, apiKeyOptional: true},
 }
 

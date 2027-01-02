@@ -293,7 +293,7 @@ A candidate is atomically published only after deterministic gates, the Editor, 
 
 ## Models and deployment
 
-Each role can select its own provider, model, reasoning effort, and fallbacks. Adapters currently cover OpenAI, Anthropic, Gemini, OpenRouter, TrustedRouter, DeepSeek, Qwen, GLM, Grok, MiniMax, Mimo, Ollama, Bedrock, OpenAI-compatible relays, and the local Codex CLI. Adapter support does not imply that every model version has been production-validated in every role.
+Each role can select its own provider, model, reasoning effort, and fallbacks. Adapters currently cover OpenAI, Anthropic, Gemini, OpenRouter, TrustedRouter, MartLLM, DeepSeek, Qwen, GLM, Grok, MiniMax, Mimo, Ollama, Bedrock, OpenAI-compatible relays, and the local Codex CLI. Adapter support does not imply that every model version has been production-validated in every role.
 
 | Configuration key | Purpose |
 |---|---|
