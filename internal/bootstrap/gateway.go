@@ -18,6 +18,11 @@ var hostedGateways = map[string]hostedGateway{
 		baseURL:  "https://api.trustedrouter.com/v1",
 		headers:  map[string]string{"X-Title": "novel-studio"},
 	},
+	"aiapi-network": {
+		protocol: "openrouter",
+		baseURL:  "https://api.aiapi.network/v1",
+		headers:  map[string]string{"X-Title": "novel-studio"},
+	},
 }
 
 func hostedGatewayFor(name string) (hostedGateway, bool) {
