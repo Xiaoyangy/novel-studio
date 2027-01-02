@@ -768,7 +768,7 @@ data/runs/<书名>/
 
 ## 配置与模型
 
-novel-studio 支持 OpenAI、Anthropic、Gemini、OpenRouter、TrustedRouter、DeepSeek、Qwen、GLM、Grok、MiniMax、Mimo、Ollama、Bedrock、兼容代理，以及本机 Codex CLI。
+novel-studio 支持 OpenAI、Anthropic、Gemini、OpenRouter、TrustedRouter、MartLLM、DeepSeek、Qwen、GLM、Grok、MiniMax、Mimo、Ollama、Bedrock、兼容代理，以及本机 Codex CLI。
 
 常用配置：
 
